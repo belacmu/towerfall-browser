@@ -52,6 +52,8 @@ public static class FortRiseLauncher
 		Directory.SetCurrentDirectory(Path.GetDirectoryName(exePath));
 		KeepSavesInFortRiseFolder(game, fortriseDir, log);
 		NoLevelWatcher(game, log);
+		NoModsWatcher(game, log);
+		RayFixPostfixOnlyWhenNeeded(log);
 
 		// The patched TFGame.Main, up to `new TFGame(noIntro).Run()`.
 		CultureInfo.DefaultThreadCurrentCulture = CultureInfo.InvariantCulture;
@@ -117,6 +119,71 @@ public static class FortRiseLauncher
 	}
 
 	private static Exception DropWatcherException(Exception __exception) => __exception is PlatformNotSupportedException ? null : __exception;
+
+	// FortRise 5.5.0-beta.7 watches the mods folder from the first main-menu frame (TFGame.MainMenuLoadWait ->
+	// ModuleManager.WatchForNewMods) to load a mod dropped in while the game runs. FileSystemWatcher throws
+	// PlatformNotSupportedException in the browser, which stopped the game at the main menu; the page's mods are
+	// installed before the game starts (OPFS), so there is nothing to watch: the method is skipped.
+	private static void NoModsWatcher(Assembly game, ILogger log)
+	{
+		MethodInfo watch = game.GetType("FortRise.ModuleManager")?.GetMethod("WatchForNewMods", BindingFlags.NonPublic | BindingFlags.Instance);
+		if (watch == null)
+		{
+			log.LogWarning("FortRise's ModuleManager.WatchForNewMods not found; nothing to skip.");
+			return;
+		}
+		new HarmonyLib.Harmony("TowerFallBrowser.NoModsWatcher").Patch(watch,
+			prefix: new HarmonyLib.HarmonyMethod(typeof(FortRiseLauncher).GetMethod(nameof(SkipOriginal), BindingFlags.NonPublic | BindingFlags.Static)));
+	}
+
+	private static bool SkipOriginal() => false;
+
+	// TF.EX 0.33.0's FortRiseFixAsymmetricalRayGridCheckPatch: during a session every Grid.Collide(from, to) result is replaced by
+	// Collide_Original, a Harmony reverse patch (a copy of the game's method), to undo FortRise.Bugfixes' ray fix. In the browser that
+	// copy doesn't answer like the method itself: arrows hit walls differently from the Switch and the PC (smoke lobby desynced at an
+	// arrow's flight, 2026-12-03; in sync with the postfix skipped). The fix only changes the result while the player has Bugfixes'
+	// "Fix Asymmetrical Ray Grid Check" on (its prefix lets the game's method run otherwise), so the postfix runs only then: the
+	// result stays the game's own, as TF.EX wants, without the copy in the usual case.
+	private static Func<bool> rayFixOn;
+	private static void RayFixPostfixOnlyWhenNeeded(ILogger log)
+	{
+		AppDomain.CurrentDomain.AssemblyLoad += (_, e) =>
+		{
+			Type t = null;
+			try { t = e.LoadedAssembly.GetType("TF.EX.Patchs.FortRiseSpecifics.FortRiseFixAsymmetricalRayGridCheckPatch"); } catch { }
+			if (t == null) return;
+			MethodInfo post = t.GetMethod("Collide_Postfix", BindingFlags.Public | BindingFlags.Static);
+			if (post == null)
+			{
+				log.LogWarning("TF.EX's FortRiseFixAsymmetricalRayGridCheckPatch.Collide_Postfix not found; Grid.Collide left as TF.EX patches it.");
+				return;
+			}
+			new HarmonyLib.Harmony("TowerFallBrowser.RayFixPostfix").Patch(post,
+				prefix: new HarmonyLib.HarmonyMethod(typeof(FortRiseLauncher).GetMethod(nameof(RayFixPostfixNeeded), BindingFlags.NonPublic | BindingFlags.Static)));
+			log.LogInformation("TF.EX's Grid.Collide postfix runs only with FortRise.Bugfixes' ray fix on.");
+		};
+	}
+
+	private static bool RayFixPostfixNeeded()
+	{
+		if (rayFixOn == null)
+		{
+			Type module = null;
+			foreach (Assembly a in AppDomain.CurrentDomain.GetAssemblies())
+			{
+				module = a.GetType("FortRise.Bugfixes.BugfixesModule");
+				if (module != null) break;
+			}
+			PropertyInfo settings = module?.GetProperty("Settings", BindingFlags.Public | BindingFlags.Static);
+			PropertyInfo fix = settings?.PropertyType.GetProperty("AsymmetricalRayGridCheckFix");
+			if (settings == null || fix == null) return false;   // no Bugfixes (yet): the game's method ran
+			object current;
+			try { current = settings.GetValue(null); } catch (TargetInvocationException) { return false; }   // the module not made yet
+			if (current == null) return false;
+			rayFixOn = () => (bool)fix.GetValue(current);
+		}
+		return rayFixOn();
+	}
 
 	private static void Call(Type type, string method, params object[] args)
 	{
