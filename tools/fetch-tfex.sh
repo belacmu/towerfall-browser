@@ -11,16 +11,17 @@
 # pin alone. See docs/TFEX-UPDATE.md.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-# v0.31.0 (2026-11-22): v0.30.0 plus #322 (the instant replay saves and restores each player's input) and #323 (Ranked's match card
-# and NO CONTEST offer; the pause menu also opens during a round's end). Same ggrs-ffi v3.0.1. Its protocol changes are Ranked's only
-# (RankedConfirm / RankedAccept, NO CONTEST, ping reports): cloudflare/tfex-server has no Ranked (RANKED IS NOT AVAILABLE) and ignores
-# unknown messages. Pinned for switch-online's lobby harness; TFEX_PROTOCOL stays v0.29.1 until spectator-hosted lobbies (issue #102).
-TFEX_VERSION=v0.31.0
+# v0.33.0 (2026-12-01): v0.31.0 plus v0.32.x (#324 the last time mult, #325 / #326 FortRise beta.6 and its patch online) and
+# #314 (mods' game modes online: GameData.Mode is a string id), #316 (TF.State's spawns at the screen's centre on wide maps), #327,
+# #328 (FortRise 7), #329 (a FortRise version mismatch warned: Player.FortRiseVersion), #330. Needs exactly FortRise 5.5.0-beta.7
+# (tools/fetch-fortrise.sh). Same ggrs-ffi v3.0.1. cloudflare/tfex-server reads the string mode ids and keeps FortRiseVersion; it has
+# no Ranked, and TFEX_PROTOCOL stays v0.29.1 until spectator-hosted lobbies (issue #102).
+TFEX_VERSION=v0.33.0
 # A fork or branch with a change of ours (docs/TFEX-UPDATE.md "TF.EX from a fork"): none, the release itself.
 TFEX_SOURCE=${TFEX_SOURCE-}
 # The TF.EX zip bundles all four of its mods (TF.EX, TF.State, TF.Replay, TF.InputDisplayer).
 ZIPS="
-DShad.TF.EX:0c7253c8163355816842f2fb6f0a734c62c6e6f1cae6ef003faf2091fca2e3e1
+DShad.TF.EX:a06344da7e39f1b53d3387a83d5bc52bf558254c07a7b45998dac529038c9fa6
 "
 OUT=vendor/tfex
 want="$TFEX_VERSION $TFEX_SOURCE $(shasum -a 256 tools/fetch-tfex.sh | cut -c1-16)"

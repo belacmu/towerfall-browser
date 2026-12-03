@@ -732,6 +732,22 @@ test("core: settings changes un-ready everyone, clear the series, keep the seed;
 	eq(new Set(l.Players.map((p) => p.Seat)).size, 3, "seats unique");
 });
 
+test("core: game modes are string ids (TF.EX v0.33.0); older clients' numbers read as the vanilla ids; an id over 64 characters is refused", async () => {
+	const mm = await core();
+	const { A } = readyLobby(mm, { Mode: "MyMod/Capture" }, 2);
+	eq(roomOf(mm).lobby.GameData.Mode, "MyMod/Capture", "a mod's id kept");
+	A.do({ UpdateLobbySettings: { max_players: 4, game_data: { MapId: -1, Mode: 4, MatchLength: 2, Variants: [], Seed: 0, BestOf: 0 }, mods: [] } });
+	eq(roomOf(mm).lobby.GameData.Mode, "HeadHunters", "4 -> HeadHunters");
+	A.do({ UpdateLobbySettings: { max_players: 4, game_data: { MapId: -1, Mode: "M".repeat(65), MatchLength: 2, Variants: [], Seed: 0, BestOf: 0 }, mods: [] } });
+	eq(roomOf(mm).lobby.GameData.Mode, "HeadHunters", "a 65-character id ignored on a settings update");
+	A.do({ UpdateLobbySettings: { max_players: 4, game_data: { MapId: -1, Mode: "M".repeat(64), MatchLength: 2, Variants: [], Seed: 0, BestOf: 0 }, mods: [] } });
+	eq(roomOf(mm).lobby.GameData.Mode.length, 64, "64 characters taken");
+	const mm2 = await core();
+	const { A: B } = readyLobby(mm2, { Mode: 5 }, 2);
+	eq(roomOf(mm2).lobby.GameData.Mode, "TeamDeathmatch", "5 -> TeamDeathmatch");
+	void B;
+});
+
 test("core: guests (local_players, TF.EX v0.28.0): seated after their device, UpdatePlayer by seat, one device counts once", async () => {
 	const mm = await core();
 	const A = new FakeConn(mm, "ALICE");

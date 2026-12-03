@@ -9,8 +9,8 @@
 # tools/build-monomod.sh then replaces its MonoMod with our WebAssembly-capable build.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-FORTRISE_VERSION=5.5.0-beta.4
-FORTRISE_SHA256=ceb6eb6376d2fb694a069a9448ec757b339725d10136f5622f8438bcb8e8b800
+FORTRISE_VERSION=5.5.0-beta.7
+FORTRISE_SHA256=53ad43540d511c1c79b85b2cc87578a4d1a0891efcac3672a4eb4d019997435f
 
 OUT=vendor/fortrise
 want="$FORTRISE_VERSION $(cat tools/fetch-fortrise.sh tools/AnyCpu/*.cs* | shasum -a 256 | cut -c1-16)"

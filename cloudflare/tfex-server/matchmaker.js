@@ -41,7 +41,13 @@ const MAX_PLAYERS = 4;
 const MAX_LOCAL_PLAYERS = 3;
 const SERIES_TOWER_COUNT = 16;
 const SERIES_TEAM_SIZE = 2;
-const TEAM_DEATHMATCH = 5; // TowerFall.Modes
+// TF.EX v0.33.0 (#314, mods' game modes online): a lobby's game mode is a string id, "LastManStanding", "HeadHunters",
+// "TeamDeathmatch" or a mod's "ModName/GameMode"; older clients' TowerFall.Modes numbers are read as the vanilla ids (the
+// matchmaking server's game_mode_id, Fcornaire/tf-ex-matchmaking-server#7). An id over 64 characters is refused.
+const LAST_MAN_STANDING = "LastManStanding";
+const TEAM_DEATHMATCH = "TeamDeathmatch";
+const MAX_GAME_MODE_LEN = 64;
+const gameModeId = (v) => (typeof v === "string" ? v : v === 4 ? "HeadHunters" : v === 5 ? TEAM_DEATHMATCH : LAST_MAN_STANDING);
 const MAX_SKIN_CHUNK_DATA = 400_000;
 const MAX_SKIN_CHUNKS = 32;
 
@@ -286,6 +292,7 @@ export class Matchmaker {
 			guest.Name = `${owner.Name} ${localIndex + 1}`; // (not cut to MAX_NAME, as guest_from)
 			guest.LocalIndex = localIndex;
 			guest.CustomVariants = [...owner.CustomVariants];
+			guest.FortRiseVersion = owner.FortRiseVersion;
 			lobby.Players.push(guest);
 		}
 	}
@@ -356,6 +363,7 @@ export class Matchmaker {
 			UseInstantReplay: p.UseInstantReplay === true,
 			HaveModifiedGameFiles: p.HaveModifiedGameFiles === true,
 			Platform: clean(p.Platform, 32),
+			FortRiseVersion: clean(p.FortRiseVersion, 64),
 			InputDelay: Number.isInteger(p.InputDelay) ? p.InputDelay : null,
 			LocalIndex: own.LocalIndex ?? 0,
 		};
@@ -369,7 +377,7 @@ export class Matchmaker {
 		const g = sent && typeof sent === "object" ? sent : {};
 		return {
 			MapId: int(g.MapId, -1),
-			Mode: int(g.Mode, 3),
+			Mode: gameModeId(g.Mode),
 			MatchLength: int(g.MatchLength, 2),
 			Variants: strings(g.Variants, 256, 128),
 			Seed: seed,
@@ -840,7 +848,7 @@ export class Matchmaker {
 				roomId: crypto.randomUUID(),
 				maxPlayers: MAX_PLAYERS,
 				players: [host],
-				gameData: { MapId: -1, Mode: 3, MatchLength: 2, Variants: [], Seed: this.newSeed(), BestOf: 0 },
+				gameData: { MapId: -1, Mode: LAST_MAN_STANDING, MatchLength: 2, Variants: [], Seed: this.newSeed(), BestOf: 0 },
 				mods: wide ? [{ Name: WIDER_SET_MOD_NAME, Data: { IsWide: "True" } }] : [],
 				kind: "QuickPlay",
 				joinCode: null,
@@ -1003,12 +1011,14 @@ const handlers = {
 		const host = this.player(players[0], { Name: conn.state.name || "PLAYER", RoomPeerId: peer, IsHost: true, Seat: 0 });
 		conn.state.name = host.Name;
 		const kind = ["Standard", "Private", "QuickPlay"].includes(sent.Kind) ? sent.Kind : "Standard";
+		const gameData = this.gameData(sent.GameData, this.newSeed());
+		if (gameData.Mode.length > MAX_GAME_MODE_LEN) return fail(`Game mode id is too long (max ${MAX_GAME_MODE_LEN} characters)`);
 		const lobby = this.newLobby({
 			name: clean(sent.Name, 64) || host.Name,
 			roomId,
 			maxPlayers: int(sent.MaxPlayers, MAX_PLAYERS),
 			players: [host],
-			gameData: this.gameData(sent.GameData, this.newSeed()),
+			gameData,
 			mods: this.mods(sent.Mods),
 			kind,
 			joinCode: kind === "Private" ? this.newCode() : null,
@@ -1089,6 +1099,7 @@ const handlers = {
 		const lobby = room.lobby;
 		if (lobby.Kind === "Ranked" || !this.isHost(room, conn) || lobby.InGame || this.seriesInProgress(lobby)) return;
 		const before = { GameData: lobby.GameData, MaxPlayers: lobby.MaxPlayers, Mods: lobby.Mods, Series: lobby.Series };
+		if (this.gameData(body.game_data, 0).Mode.length > MAX_GAME_MODE_LEN) return;
 		lobby.MaxPlayers = Math.min(MAX_PLAYERS, Math.max(this.minMaxPlayers(lobby), int(body.max_players, lobby.MaxPlayers)));
 		lobby.GameData = this.gameData(body.game_data, lobby.GameData.Seed);
 		lobby.Mods = this.mods(body.mods);
