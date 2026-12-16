@@ -1746,44 +1746,6 @@
    ]
   },
   {
-   "gamebanana": 713324,
-   "title": "Scroll",
-   "author": "ebe1.kenobi",
-   "category": "Code",
-   "page": "https://gamebanana.com/mods/713324",
-   "image": "https://images.gamebanana.com/img/ss/mods/220-90_6a99d1821100e.jpg",
-   "updated": 1788893507,
-   "redistributable": false,
-   "file": {
-    "name": "ebe1scroll.zip",
-    "size": 51625,
-    "md5": "2571c6e64e2dc64e5b00122a7df7c63f",
-    "sha256": "8339660448576994db60a3dfdc5154d2917d8c552c77bc5beb1168fa91d2a648",
-    "download": "https://gamebanana.com/dl/1806197",
-    "mirror": "https://filecache35.gamebanana.com/mods/ebe1scroll.zip"
-   },
-   "mods": [
-    {
-     "name": "Scroll",
-     "version": "1.1.0",
-     "displayName": "Scroll",
-     "folder": "",
-     "dll": "TFModFortRiseScroll.dll",
-     "dependencies": [
-      {
-       "name": "FortRise",
-       "version": "5.3.3"
-      }
-     ],
-     "optionalDependencies": [],
-     "harmony": true,
-     "native": false,
-     "status": "works",
-     "note": "Loads and runs to the title screen without errors (automated check, 2026-10-09)."
-    }
-   ]
-  },
-  {
    "gamebanana": 713339,
    "title": "Soccer",
    "author": "ebe1.kenobi",
