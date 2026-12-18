@@ -11,17 +11,17 @@
 # pin alone. See docs/TFEX-UPDATE.md.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-# v0.34.0 (2026-12-08): #331 (FortRise.Bugfixes' settings the same for everyone online: its ray fix on, its ducking fix off),
-# #332 (vanilla name plates), #333 (exactly FortRise 5.5.0, tools/fetch-fortrise.sh). On top of v0.33.0: v0.31.0 plus v0.32.x (#324 the last time mult, #325 / #326 FortRise beta.6 and its patch online) and
-# #314 (mods' game modes online: GameData.Mode is a string id), #316 (TF.State's spawns at the screen's centre on wide maps), #327,
-# #328 (FortRise 7), #329 (a FortRise version mismatch warned: Player.FortRiseVersion), #330. Same ggrs-ffi v3.0.1. cloudflare/tfex-server reads the string mode ids and keeps FortRiseVersion; it has
-# no Ranked, and TFEX_PROTOCOL stays v0.29.1 until spectator-hosted lobbies (issue #102).
-TFEX_VERSION=v0.34.0
+# v0.34.1 (2026-12-17): #334 (FortRise.Bugfixes must have loaded: else the lobby says so), #335 (losing the server mid-match no longer
+# ends the match), #336 (ggrs-ffi v3.1.0: build-netplay.sh's GGRS_FFI_ACCEPTED), #337. v0.34.0: #331 (FortRise.Bugfixes' ray fix on, its
+# ducking fix off for everyone online), #332, #333 (exactly FortRise 5.5.0). Before: v0.33.0's string game mode ids and FortRiseVersion,
+# v0.31.0's Ranked, v0.30.0's spectator-hosted private lobbies, all in cloudflare/tfex-server (which has no Ranked), so its TFEX_PROTOCOL
+# is v0.34.1.
+TFEX_VERSION=v0.34.1
 # A fork or branch with a change of ours (docs/TFEX-UPDATE.md "TF.EX from a fork"): none, the release itself.
 TFEX_SOURCE=${TFEX_SOURCE-}
 # The TF.EX zip bundles all four of its mods (TF.EX, TF.State, TF.Replay, TF.InputDisplayer).
 ZIPS="
-DShad.TF.EX:9e6ce746201f3fa86d50a3a3f0a257730e5103e49c7e03af849f0b31769154ec
+DShad.TF.EX:964a97839039c88813c5a11b35763b17e59507bb63ec3c4f25622b179d6d63fd
 "
 OUT=vendor/tfex
 want="$TFEX_VERSION $TFEX_SOURCE $(shasum -a 256 tools/fetch-tfex.sh | cut -c1-16)"
