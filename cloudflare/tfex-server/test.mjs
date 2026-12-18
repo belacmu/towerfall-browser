@@ -313,6 +313,26 @@ async function privateLobby() {
 	return { A, B, lobby, host, bob, peerB: joined.room_peer_id };
 }
 
+test("matchmaking: a spectator-hosted private lobby (TF.EX v0.30.0): its first player becomes host; only private ones", async () => {
+	const S = await tfex("SAM");
+	S.send({ CreateLobby: { lobby: { ...builtLobby("SAM", "Standard"), IsSpectatorHosted: true } } });
+	eq((await S.next("CreateLobbyResponse")).CreateLobbyResponse.message, "Only private lobbies can be hosted by a spectator", "standard refused");
+	S.send({ CreateLobby: { lobby: { ...builtLobby("SAM"), IsSpectatorHosted: true } } });
+	const lobby = (await S.next("CreateLobbyResponse")).CreateLobbyResponse.lobby;
+	assert(lobby && lobby.IsSpectatorHosted, "created");
+	eq(lobby.Players.length, 0, "no players");
+	eq(lobby.Spectators.map((m) => m.Name), ["SAM"], "the owner spectates");
+	const A = await tfex("ALICE");
+	A.send({ JoinPrivate: { code: lobby.JoinCode, name: "ALICE", is_player: true } });
+	const a = (await A.next("PrivateJoinResult")).PrivateJoinResult.lobby;
+	eq(a.Players.map((p) => [p.Name, p.IsHost, p.Seat]), [["ALICE", true, 0]], "first player is host at seat 0");
+	const B = await tfex("BOB");
+	B.send({ JoinPrivate: { code: lobby.JoinCode, name: "BOB", is_player: true } });
+	const b = (await B.next("PrivateJoinResult")).PrivateJoinResult.lobby;
+	eq(b.Players.filter((p) => p.IsHost).map((p) => p.Name), ["ALICE"], "one host, still the first");
+	for (const c of [S, A, B]) c.close();
+});
+
 test("matchmaking: private lobby, archer select, start", async () => {
 	const { A, B, host, bob } = await privateLobby();
 	B.send({ UpdatePlayer: { player: { ...bob, CustomVariants: [], UseInstantReplay: true } } });
