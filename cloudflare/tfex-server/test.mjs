@@ -313,6 +313,26 @@ async function privateLobby() {
 	return { A, B, lobby, host, bob, peerB: joined.room_peer_id };
 }
 
+test("matchmaking: a spectator-hosted private lobby (TF.EX v0.30.0): its first player becomes host; only private ones", async () => {
+	const S = await tfex("SAM");
+	S.send({ CreateLobby: { lobby: { ...builtLobby("SAM", "Standard"), IsSpectatorHosted: true } } });
+	eq((await S.next("CreateLobbyResponse")).CreateLobbyResponse.message, "Only private lobbies can be hosted by a spectator", "standard refused");
+	S.send({ CreateLobby: { lobby: { ...builtLobby("SAM"), IsSpectatorHosted: true } } });
+	const lobby = (await S.next("CreateLobbyResponse")).CreateLobbyResponse.lobby;
+	assert(lobby && lobby.IsSpectatorHosted, "created");
+	eq(lobby.Players.length, 0, "no players");
+	eq(lobby.Spectators.map((m) => m.Name), ["SAM"], "the owner spectates");
+	const A = await tfex("ALICE");
+	A.send({ JoinPrivate: { code: lobby.JoinCode, name: "ALICE", is_player: true } });
+	const a = (await A.next("PrivateJoinResult")).PrivateJoinResult.lobby;
+	eq(a.Players.map((p) => [p.Name, p.IsHost, p.Seat]), [["ALICE", true, 0]], "first player is host at seat 0");
+	const B = await tfex("BOB");
+	B.send({ JoinPrivate: { code: lobby.JoinCode, name: "BOB", is_player: true } });
+	const b = (await B.next("PrivateJoinResult")).PrivateJoinResult.lobby;
+	eq(b.Players.filter((p) => p.IsHost).map((p) => p.Name), ["ALICE"], "one host, still the first");
+	for (const c of [S, A, B]) c.close();
+});
+
 test("matchmaking: private lobby, archer select, start", async () => {
 	const { A, B, host, bob } = await privateLobby();
 	B.send({ UpdatePlayer: { player: { ...bob, CustomVariants: [], UseInstantReplay: true } } });
@@ -730,6 +750,22 @@ test("core: settings changes un-ready everyone, clear the series, keep the seed;
 	all[1].do({ UpdateLobbySettings: { max_players: 4, game_data: l.GameData, mods: [] } });
 	eq(roomOf(mm).lobby.MaxPlayers, 3, "only the host");
 	eq(new Set(l.Players.map((p) => p.Seat)).size, 3, "seats unique");
+});
+
+test("core: game modes are string ids (TF.EX v0.33.0); older clients' numbers read as the vanilla ids; an id over 64 characters is refused", async () => {
+	const mm = await core();
+	const { A } = readyLobby(mm, { Mode: "MyMod/Capture" }, 2);
+	eq(roomOf(mm).lobby.GameData.Mode, "MyMod/Capture", "a mod's id kept");
+	A.do({ UpdateLobbySettings: { max_players: 4, game_data: { MapId: -1, Mode: 4, MatchLength: 2, Variants: [], Seed: 0, BestOf: 0 }, mods: [] } });
+	eq(roomOf(mm).lobby.GameData.Mode, "HeadHunters", "4 -> HeadHunters");
+	A.do({ UpdateLobbySettings: { max_players: 4, game_data: { MapId: -1, Mode: "M".repeat(65), MatchLength: 2, Variants: [], Seed: 0, BestOf: 0 }, mods: [] } });
+	eq(roomOf(mm).lobby.GameData.Mode, "HeadHunters", "a 65-character id ignored on a settings update");
+	A.do({ UpdateLobbySettings: { max_players: 4, game_data: { MapId: -1, Mode: "M".repeat(64), MatchLength: 2, Variants: [], Seed: 0, BestOf: 0 }, mods: [] } });
+	eq(roomOf(mm).lobby.GameData.Mode.length, 64, "64 characters taken");
+	const mm2 = await core();
+	const { A: B } = readyLobby(mm2, { Mode: 5 }, 2);
+	eq(roomOf(mm2).lobby.GameData.Mode, "TeamDeathmatch", "5 -> TeamDeathmatch");
+	void B;
 });
 
 test("core: guests (local_players, TF.EX v0.28.0): seated after their device, UpdatePlayer by seat, one device counts once", async () => {

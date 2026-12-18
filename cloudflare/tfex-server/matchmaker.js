@@ -41,7 +41,13 @@ const MAX_PLAYERS = 4;
 const MAX_LOCAL_PLAYERS = 3;
 const SERIES_TOWER_COUNT = 16;
 const SERIES_TEAM_SIZE = 2;
-const TEAM_DEATHMATCH = 5; // TowerFall.Modes
+// TF.EX v0.33.0 (#314, mods' game modes online): a lobby's game mode is a string id, "LastManStanding", "HeadHunters",
+// "TeamDeathmatch" or a mod's "ModName/GameMode"; older clients' TowerFall.Modes numbers are read as the vanilla ids (the
+// matchmaking server's game_mode_id, Fcornaire/tf-ex-matchmaking-server#7). An id over 64 characters is refused.
+const LAST_MAN_STANDING = "LastManStanding";
+const TEAM_DEATHMATCH = "TeamDeathmatch";
+const MAX_GAME_MODE_LEN = 64;
+const gameModeId = (v) => (typeof v === "string" ? v : v === 4 ? "HeadHunters" : v === 5 ? TEAM_DEATHMATCH : LAST_MAN_STANDING);
 const MAX_SKIN_CHUNK_DATA = 400_000;
 const MAX_SKIN_CHUNKS = 32;
 
@@ -286,6 +292,7 @@ export class Matchmaker {
 			guest.Name = `${owner.Name} ${localIndex + 1}`; // (not cut to MAX_NAME, as guest_from)
 			guest.LocalIndex = localIndex;
 			guest.CustomVariants = [...owner.CustomVariants];
+			guest.FortRiseVersion = owner.FortRiseVersion;
 			lobby.Players.push(guest);
 		}
 	}
@@ -356,6 +363,7 @@ export class Matchmaker {
 			UseInstantReplay: p.UseInstantReplay === true,
 			HaveModifiedGameFiles: p.HaveModifiedGameFiles === true,
 			Platform: clean(p.Platform, 32),
+			FortRiseVersion: clean(p.FortRiseVersion, 64),
 			InputDelay: Number.isInteger(p.InputDelay) ? p.InputDelay : null,
 			LocalIndex: own.LocalIndex ?? 0,
 		};
@@ -369,7 +377,7 @@ export class Matchmaker {
 		const g = sent && typeof sent === "object" ? sent : {};
 		return {
 			MapId: int(g.MapId, -1),
-			Mode: int(g.Mode, 3),
+			Mode: gameModeId(g.Mode),
 			MatchLength: int(g.MatchLength, 2),
 			Variants: strings(g.Variants, 256, 128),
 			Seed: seed,
@@ -391,7 +399,7 @@ export class Matchmaker {
 		return lobby.Mods.some((m) => m.Name === WIDER_SET_MOD_NAME && String(m.Data?.IsWide ?? "").toLowerCase() === "true");
 	}
 
-	newLobby({ name, roomId, maxPlayers, players, gameData, mods, kind, joinCode }) {
+	newLobby({ name, roomId, maxPlayers, players, gameData, mods, kind, joinCode, spectatorHosted = false }) {
 		return {
 			Name: name,
 			RoomId: roomId,
@@ -410,6 +418,7 @@ export class Matchmaker {
 			RelayedPairs: [],
 			IsCheckingConnections: false,
 			IsReportEnabled: this.reportsEnabled,
+			IsSpectatorHosted: spectatorHosted,
 		};
 	}
 
@@ -440,8 +449,9 @@ export class Matchmaker {
 		if (this.rooms.has(lobby.RoomId) && lobby.Kind === "QuickPlay") this.drainQueueIntoOpenLobbies(now);
 	}
 
+	// A spectator-hosted private lobby (TF.EX v0.30.0, #320) has no host until a player joins: its first player becomes it.
 	promoteHostIfNeeded(lobby) {
-		if (!["QuickPlay", "Ranked"].includes(lobby.Kind) || lobby.Players.length === 0 || lobby.Players.some((p) => p.IsHost)) return;
+		if (!(["QuickPlay", "Ranked"].includes(lobby.Kind) || lobby.IsSpectatorHosted) || lobby.Players.length === 0 || lobby.Players.some((p) => p.IsHost)) return;
 		const owners = lobby.Players.filter((p) => !isGuest(p));
 		if (!owners.length) return;
 		const lowest = owners.reduce((a, b) => (b.Seat < a.Seat ? b : a));
@@ -449,14 +459,19 @@ export class Matchmaker {
 	}
 
 	// An empty lobby, or one without a host (its host left a Standard or Private lobby; TF.EX leaves those: "Host left the
-	// game"), goes away.
+	// game"), goes away; a spectator-hosted lobby stays while its spectators wait for players (is_awaiting_players).
 	purge(room) {
 		const lobby = room.lobby;
 		if (lobby.Players.length > 0 && lobby.Players.some((p) => p.IsHost)) return;
+		if (this.isAwaitingPlayers(lobby)) return;
 		for (const conn of this.members(room)) this.attach(conn, null, null);
 		this.rooms.delete(lobby.RoomId);
 		this.persist?.remove(lobby.RoomId);
 		this.log(`[lobby] ${lobby.RoomId} closed`);
+	}
+
+	isAwaitingPlayers(lobby) {
+		return !!lobby.IsSpectatorHosted && lobby.Players.length === 0 && lobby.Spectators.length > 0;
 	}
 
 	// ---- joining (seat_member) ----
@@ -477,6 +492,7 @@ export class Matchmaker {
 			member.Seat = this.firstFreeSeat(lobby);
 			lobby.Players.push(member);
 			this.addGuests(lobby, member, local);
+			this.promoteHostIfNeeded(lobby);
 			this.membershipChanged(room, now);
 		} else lobby.Spectators.push(member);
 		this.log(`[lobby] ${member.Name} joined ${lobby.RoomId} as ${isPlayer ? "player" : "spectator"}`);
@@ -840,7 +856,7 @@ export class Matchmaker {
 				roomId: crypto.randomUUID(),
 				maxPlayers: MAX_PLAYERS,
 				players: [host],
-				gameData: { MapId: -1, Mode: 3, MatchLength: 2, Variants: [], Seed: this.newSeed(), BestOf: 0 },
+				gameData: { MapId: -1, Mode: LAST_MAN_STANDING, MatchLength: 2, Variants: [], Seed: this.newSeed(), BestOf: 0 },
 				mods: wide ? [{ Name: WIDER_SET_MOD_NAME, Data: { IsWide: "True" } }] : [],
 				kind: "QuickPlay",
 				joinCode: null,
@@ -996,24 +1012,32 @@ const handlers = {
 		if (this.rooms.has(roomId)) return fail("Lobby with that room id already exists");
 		const players = Array.isArray(sent.Players) ? sent.Players : [];
 		if (!players.length) return fail("Host not found");
+		const spectatorHosted = sent.IsSpectatorHosted === true;
+		if (spectatorHosted && sent.Kind !== "Private") return fail("Only private lobbies can be hosted by a spectator");
 		const local = localPlayers(body.local_players);
 		if (local === null) return fail("Invalid local player count");
-		if (local >= Math.min(MAX_PLAYERS, Math.max(2, int(sent.MaxPlayers, MAX_PLAYERS)))) return fail("No room left for another player");
+		if (!spectatorHosted && local >= Math.min(MAX_PLAYERS, Math.max(2, int(sent.MaxPlayers, MAX_PLAYERS)))) return fail("No room left for another player");
 		const peer = crypto.randomUUID();
-		const host = this.player(players[0], { Name: conn.state.name || "PLAYER", RoomPeerId: peer, IsHost: true, Seat: 0 });
+		const host = spectatorHosted
+			? this.newMember(conn.state.name || players[0].Name, peer, false, -1)
+			: this.player(players[0], { Name: conn.state.name || "PLAYER", RoomPeerId: peer, IsHost: true, Seat: 0 });
 		conn.state.name = host.Name;
 		const kind = ["Standard", "Private", "QuickPlay"].includes(sent.Kind) ? sent.Kind : "Standard";
+		const gameData = this.gameData(sent.GameData, this.newSeed());
+		if (gameData.Mode.length > MAX_GAME_MODE_LEN) return fail(`Game mode id is too long (max ${MAX_GAME_MODE_LEN} characters)`);
 		const lobby = this.newLobby({
 			name: clean(sent.Name, 64) || host.Name,
 			roomId,
 			maxPlayers: int(sent.MaxPlayers, MAX_PLAYERS),
-			players: [host],
-			gameData: this.gameData(sent.GameData, this.newSeed()),
+			players: spectatorHosted ? [] : [host],
+			gameData,
 			mods: this.mods(sent.Mods),
 			kind,
 			joinCode: kind === "Private" ? this.newCode() : null,
+			spectatorHosted,
 		});
-		this.addGuests(lobby, host, local);
+		if (spectatorHosted) lobby.Spectators.push(host);
+		else this.addGuests(lobby, host, local);
 		if (this.tooBig(lobby)) return fail("Lobby too big");
 		const room = this.newRoom(lobby, now);
 		this.rooms.set(roomId, room);
@@ -1089,6 +1113,7 @@ const handlers = {
 		const lobby = room.lobby;
 		if (lobby.Kind === "Ranked" || !this.isHost(room, conn) || lobby.InGame || this.seriesInProgress(lobby)) return;
 		const before = { GameData: lobby.GameData, MaxPlayers: lobby.MaxPlayers, Mods: lobby.Mods, Series: lobby.Series };
+		if (this.gameData(body.game_data, 0).Mode.length > MAX_GAME_MODE_LEN) return;
 		lobby.MaxPlayers = Math.min(MAX_PLAYERS, Math.max(this.minMaxPlayers(lobby), int(body.max_players, lobby.MaxPlayers)));
 		lobby.GameData = this.gameData(body.game_data, lobby.GameData.Seed);
 		lobby.Mods = this.mods(body.mods);

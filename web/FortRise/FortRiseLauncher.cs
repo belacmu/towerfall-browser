@@ -52,6 +52,7 @@ public static class FortRiseLauncher
 		Directory.SetCurrentDirectory(Path.GetDirectoryName(exePath));
 		KeepSavesInFortRiseFolder(game, fortriseDir, log);
 		NoLevelWatcher(game, log);
+		NoModsWatcher(game, log);
 
 		// The patched TFGame.Main, up to `new TFGame(noIntro).Run()`.
 		CultureInfo.DefaultThreadCurrentCulture = CultureInfo.InvariantCulture;
@@ -117,6 +118,24 @@ public static class FortRiseLauncher
 	}
 
 	private static Exception DropWatcherException(Exception __exception) => __exception is PlatformNotSupportedException ? null : __exception;
+
+	// FortRise 5.5.0-beta.7 watches the mods folder from the first main-menu frame (TFGame.MainMenuLoadWait ->
+	// ModuleManager.WatchForNewMods) to load a mod dropped in while the game runs. FileSystemWatcher throws
+	// PlatformNotSupportedException in the browser, which stopped the game at the main menu; the page's mods are
+	// installed before the game starts (OPFS), so there is nothing to watch: the method is skipped.
+	private static void NoModsWatcher(Assembly game, ILogger log)
+	{
+		MethodInfo watch = game.GetType("FortRise.ModuleManager")?.GetMethod("WatchForNewMods", BindingFlags.NonPublic | BindingFlags.Instance);
+		if (watch == null)
+		{
+			log.LogWarning("FortRise's ModuleManager.WatchForNewMods not found; nothing to skip.");
+			return;
+		}
+		new HarmonyLib.Harmony("TowerFallBrowser.NoModsWatcher").Patch(watch,
+			prefix: new HarmonyLib.HarmonyMethod(typeof(FortRiseLauncher).GetMethod(nameof(SkipOriginal), BindingFlags.NonPublic | BindingFlags.Static)));
+	}
+
+	private static bool SkipOriginal() => false;
 
 	private static void Call(Type type, string method, params object[] args)
 	{

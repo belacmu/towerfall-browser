@@ -11,15 +11,17 @@
 # pin alone. See docs/TFEX-UPDATE.md.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-# v0.29.1 (2026-11-07): v0.29.0 plus #312 (TEAM REVIVE in netplay team modes) and #317 (a bomb exploding while an archer dies: TF.State
-# keeps a removed death arrow, Player key 60). Same ggrs-ffi v3.0.1 as v0.28.1 / v0.29.0: the browser keeps tools/build-netplay.sh's
-# ggrs-ffi. No lobby protocol file changed: TFEX_PROTOCOL moves to v0.29.1 with no server change.
-TFEX_VERSION=v0.29.1
+# v0.34.1 (2026-12-17): #334 (FortRise.Bugfixes must have loaded: else the lobby says so), #335 (losing the server mid-match no longer
+# ends the match), #336 (ggrs-ffi v3.1.0: build-netplay.sh's GGRS_FFI_ACCEPTED), #337. v0.34.0: #331 (FortRise.Bugfixes' ray fix on, its
+# ducking fix off for everyone online), #332, #333 (exactly FortRise 5.5.0). Before: v0.33.0's string game mode ids and FortRiseVersion,
+# v0.31.0's Ranked, v0.30.0's spectator-hosted private lobbies, all in cloudflare/tfex-server (which has no Ranked), so its TFEX_PROTOCOL
+# is v0.34.1.
+TFEX_VERSION=v0.34.1
 # A fork or branch with a change of ours (docs/TFEX-UPDATE.md "TF.EX from a fork"): none, the release itself.
 TFEX_SOURCE=${TFEX_SOURCE-}
 # The TF.EX zip bundles all four of its mods (TF.EX, TF.State, TF.Replay, TF.InputDisplayer).
 ZIPS="
-DShad.TF.EX:744b5713156ec57db7a74c72405913b2a901665ba3be48f9a1a075a5cc2fff12
+DShad.TF.EX:964a97839039c88813c5a11b35763b17e59507bb63ec3c4f25622b179d6d63fd
 "
 OUT=vendor/tfex
 want="$TFEX_VERSION $TFEX_SOURCE $(shasum -a 256 tools/fetch-tfex.sh | cut -c1-16)"
