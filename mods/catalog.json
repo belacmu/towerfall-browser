@@ -17,7 +17,7 @@
     "md5": "e19452ccc1969b1a19552c6e65f9e114",
     "sha256": "24991eb7ecc0fabbac404d1d2eadc63db773cd19ccd3cf404a4a7bd8a76532a9",
     "download": "https://gamebanana.com/dl/1670781",
-    "mirror": "https://filecache46.gamebanana.com/mods/amongusredblue.zip"
+    "mirror": "https://filecache53.gamebanana.com/mods/amongusredblue.zip"
    },
    "mods": [
     {
@@ -933,7 +933,7 @@
     "md5": "131677937953b08baa5da1e90fa85e67",
     "sha256": "695c9c5eb0464cd910691a78c30cac30c8c74862de18444976ae7aa025be8d37",
     "download": "https://gamebanana.com/dl/1755274",
-    "mirror": "https://filecache46.gamebanana.com/mods/teuriabaronmode_9ea02.zip"
+    "mirror": "https://filecache53.gamebanana.com/mods/teuriabaronmode_9ea02.zip"
    },
    "mods": [
     {
@@ -1746,44 +1746,6 @@
    ]
   },
   {
-   "gamebanana": 713324,
-   "title": "Scroll",
-   "author": "ebe1.kenobi",
-   "category": "Code",
-   "page": "https://gamebanana.com/mods/713324",
-   "image": "https://images.gamebanana.com/img/ss/mods/220-90_6a99d1821100e.jpg",
-   "updated": 1788893507,
-   "redistributable": false,
-   "file": {
-    "name": "ebe1scroll.zip",
-    "size": 51625,
-    "md5": "2571c6e64e2dc64e5b00122a7df7c63f",
-    "sha256": "8339660448576994db60a3dfdc5154d2917d8c552c77bc5beb1168fa91d2a648",
-    "download": "https://gamebanana.com/dl/1806197",
-    "mirror": "https://filecache35.gamebanana.com/mods/ebe1scroll.zip"
-   },
-   "mods": [
-    {
-     "name": "Scroll",
-     "version": "1.1.0",
-     "displayName": "Scroll",
-     "folder": "",
-     "dll": "TFModFortRiseScroll.dll",
-     "dependencies": [
-      {
-       "name": "FortRise",
-       "version": "5.3.3"
-      }
-     ],
-     "optionalDependencies": [],
-     "harmony": true,
-     "native": false,
-     "status": "works",
-     "note": "Loads and runs to the title screen without errors (automated check, 2026-10-09)."
-    }
-   ]
-  },
-  {
    "gamebanana": 713339,
    "title": "Soccer",
    "author": "ebe1.kenobi",
@@ -2331,7 +2293,7 @@
     "md5": "d904d7be72554f2b33ac52bca66f9696",
     "sha256": "23953b8fa3055c191f175a7bdc9e4df8ab6e171317a1784cd396c9a9c1299382",
     "download": "https://gamebanana.com/dl/1564097",
-    "mirror": "https://filecache28.gamebanana.com/mods/infinitygauntlet.zip"
+    "mirror": "https://filecache35.gamebanana.com/mods/infinitygauntlet.zip"
    },
    "mods": [
     {

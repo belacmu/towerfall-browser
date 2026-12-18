@@ -56,6 +56,20 @@ def semver(v):
     return nums, (0,) + parts
 
 
+def fortrise_problem(needs, pinned_version):
+    """A FortRise requirement from TF.EX's meta.json against the pinned FortRise: None when it's met, else why not.
+    "5.5.0-beta.4" or ">=5.5.0-beta.4" is a minimum; "=5.5.0-beta.7" (TF.EX v0.33.0) asks for that exact version."""
+    m = re.fullmatch(r"\s*(>=|=)?\s*v?(\d+(?:\.\d+)*(?:-[0-9A-Za-z.]+)?)\s*", needs)
+    if not m:
+        return f"its FortRise requirement '{needs}' isn't one this script reads (a version, >=version or =version): check it by hand"
+    op, version = m.group(1) or ">=", m.group(2)
+    if op == "=" and semver(version) != semver(pinned_version):
+        return f"it needs exactly FortRise {version}, the pinned is {pinned_version} (tools/fetch-fortrise.sh)"
+    if op == ">=" and semver(version) > semver(pinned_version):
+        return f"it needs FortRise {version}, newer than the pinned {pinned_version} (tools/fetch-fortrise.sh)"
+    return None
+
+
 def output(**values):
     path = os.environ.get("GITHUB_OUTPUT")
     if path:
@@ -112,8 +126,9 @@ def main():
         meta = json.loads(zipfile.ZipFile(io.BytesIO(data)).read("DShad.TF.EX/meta.json").decode("utf-8-sig"))
         needs = next((d.get("version") for d in meta.get("dependencies", []) if d["name"] == "FortRise"), None)
         print(f"It needs FortRise {needs}; pinned {fortrise}")
-        if needs and semver(needs) > semver(fortrise):
-            problems.append(f"it needs FortRise {needs}, newer than the pinned {fortrise} (tools/fetch-fortrise.sh)")
+        problem = fortrise_problem(needs, fortrise) if needs else None
+        if problem:
+            problems.append(problem)
 
     checked = open(SERVER_PROTOCOL).read().strip()
     compare = api(f"repos/Fcornaire/TF.EX/compare/{checked}...{tag}")
