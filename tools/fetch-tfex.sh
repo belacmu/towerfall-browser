@@ -11,17 +11,21 @@
 # pin alone. See docs/TFEX-UPDATE.md.
 set -euo pipefail
 cd "$(dirname "$0")/.."
+# v0.36.1 (2026-12-24): #338 (the input displayer's inputs during an instant replay), #339 (Ranked: the rating after 5 series, a badge
+# on its menu), #340 / #341 (the profile's rating history). Its new lobby messages (GetRankedRating, RankedRating, the profile's
+# ratings) are Ranked's: cloudflare/tfex-server has no Ranked and doesn't answer, as the upstream server when it has no rating (the
+# badge stays hidden). Before it:
 # v0.34.1 (2026-12-17): #334 (FortRise.Bugfixes must have loaded: else the lobby says so), #335 (losing the server mid-match no longer
 # ends the match), #336 (ggrs-ffi v3.1.0: build-netplay.sh's GGRS_FFI_ACCEPTED), #337. v0.34.0: #331 (FortRise.Bugfixes' ray fix on, its
 # ducking fix off for everyone online), #332, #333 (exactly FortRise 5.5.0). Before: v0.33.0's string game mode ids and FortRiseVersion,
 # v0.31.0's Ranked, v0.30.0's spectator-hosted private lobbies, all in cloudflare/tfex-server (which has no Ranked), so its TFEX_PROTOCOL
-# is v0.34.1.
-TFEX_VERSION=v0.34.1
+# follows.
+TFEX_VERSION=v0.36.1
 # A fork or branch with a change of ours (docs/TFEX-UPDATE.md "TF.EX from a fork"): none, the release itself.
 TFEX_SOURCE=${TFEX_SOURCE-}
 # The TF.EX zip bundles all four of its mods (TF.EX, TF.State, TF.Replay, TF.InputDisplayer).
 ZIPS="
-DShad.TF.EX:964a97839039c88813c5a11b35763b17e59507bb63ec3c4f25622b179d6d63fd
+DShad.TF.EX:895e5e742fd65bedf096bc9a821cd79cdf5265e447e0798b27f307c5a3ef53fa
 "
 OUT=vendor/tfex
 want="$TFEX_VERSION $TFEX_SOURCE $(shasum -a 256 tools/fetch-tfex.sh | cut -c1-16)"
